@@ -26,17 +26,26 @@
   --gap: 12px;
   --pad: 14px;
   --bar-h: 48px;
-  --font: 'IBM Plex Sans', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  /* 全站字型：IBM Plex。「WT Sans」是從 IBM Plex Sans 與 IBM Plex Sans TC 抽出的子集（依 OFL 改名，見 scripts/build_fonts.py）；
+     子集沒有的罕見字由 lib/fonts.ts 按需載入官方完整版。需與 src/theme.ts 的 FONT 一致。 */
+  --font: 'WT Sans', 'IBM Plex Sans TC', 'Microsoft JhengHei', sans-serif;
+  /* 字級只用這六種：註記、控制項與表格、內文、標題與重點數字、大標、主要數據 */
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-28: 28px;
   color-scheme: light;
 }
 
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #b3bcc2 transparent; }
 html, body, #root { height: 100%; }
-body { margin: 0; font: 400 14px/1.5 var(--font); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+body { margin: 0; font: 400 var(--fs-14)/1.5 var(--font); font-synthesis: none; text-autospace: normal; color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p, dl, dd, figure, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
 button, select, input { font: inherit; color: inherit; }
-small { font-size: 12px; font-weight: 400; color: var(--text-3); }
+small { font-size: var(--fs-12); font-weight: 400; color: var(--text-3); }
 .num { font-variant-numeric: tabular-nums; }
 .r { text-align: right; }
 .icon { flex: none; display: block; }

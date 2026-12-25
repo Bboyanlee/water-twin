@@ -10,9 +10,9 @@ echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, MarkLi
 const axis = {
   axisLine: { show: true, lineStyle: { color: C.line } },
   axisTick: { show: false },
-  axisLabel: { color: C.text3, fontSize: 11 },
+  axisLabel: { color: C.text3, fontSize: 12 },
   splitLine: { lineStyle: { color: '#eaedef' } },
-  nameTextStyle: { color: C.text3, fontSize: 11 },
+  nameTextStyle: { color: C.text3, fontSize: 12 },
 };
 
 echarts.registerTheme('plant', {

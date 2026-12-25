@@ -20,6 +20,15 @@ npm run verify:engine # 瀏覽器模擬引擎必須與 Python 結果一致
 
 顏色只有兩個來源且需一致：`src/theme.ts`（圖表、SVG、3D）與 `src/styles/tokens.css`（CSS）。
 
+## 字型
+全站只用 **IBM Plex**：西文與數字用 IBM Plex Sans，中文用 IBM Plex Sans TC，字重 400／500／600，字級 12／13／14／16／20／28 六種（`tokens.css` 的 `--fs-*`）。
+
+- 官方繁中字型每個字重約 2.5 MB，所以網站載入的是只含所需字元的子集（六個檔共約 350 KB），放在 `src/assets/fonts/`。
+- 子集的字型名稱是「WT Sans」。IBM Plex 採 SIL OFL 1.1 並保留「Plex」名稱，修改版（含子集）不可沿用；字形本身沒有更動。
+- **介面新增文字後**，若用到子集沒有的字，`npm run build:static` 會失敗並列出缺字，這時執行：
+  `../backend/.venv/Scripts/python.exe scripts/build_fonts.py`
+- 使用者自行輸入的罕見字（化驗備註、Excel 欄名）由 `lib/fonts.ts` 按需載入官方完整版。
+
 ## 結構
 - `App.tsx`：載入廠區資料、即時串流、告警；各頁以 lazy 分開載入
 - `components/`：`Shell`（導覽列、標題列）、`Panel`（面板、可收合、分段切換）、`Dialog`、`UnitDrawer`、`overview/*`

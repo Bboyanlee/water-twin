@@ -16,6 +16,8 @@ export default function AboutDialog({ onClose }: { onClose: () => void }) {
       </ul>
       <h3>使用的開源軟體</h3>
       <p>React、three.js、react-three-fiber、ECharts、SheetJS、supabase-js。</p>
+      <h3>字型</h3>
+      <p>IBM Plex Sans 與 IBM Plex Sans TC，採 SIL Open Font License 1.1。網站載入的是只含所需字元的子集，依授權條款改名為 WT Sans，字形未更動。</p>
       <h3>第三方 3D 素材</h3>
       {licenses.data?.length
         ? <ul>{licenses.data.map((l, i) => <li key={i}>{Object.values(l).filter(Boolean).join('、')}</li>)}</ul>

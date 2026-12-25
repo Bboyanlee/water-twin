@@ -27,4 +27,5 @@ export const KIND_COLOR: Record<string, string> = {
   chemical: '#a99022',
 };
 
-export const FONT = "'IBM Plex Sans', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif";
+/** 圖表文字用；需與 styles/tokens.css 的 --font 一致 */
+export const FONT = "'WT Sans', 'IBM Plex Sans TC', 'Microsoft JhengHei', sans-serif";

@@ -86,19 +86,19 @@ function buildGeometry(L: Layout, tags: Tag[]) {
     return { u, cx, cy, w, h, rect: { x: cx - w / 2, y: cy - h / 2, w, h } };
   });
   const room = (x: typeof shapes[number]) => (x.u.shape === 'cylinder' ? x.w * 0.82 : x.w - 12);
-  const fits = (x: typeof shapes[number]) => room(x) > textW(splitName(x.u.name)[0], 17) && x.h > 34;
+  const fits = (x: typeof shapes[number]) => room(x) > textW(splitName(x.u.name)[0], 16) && x.h > 34;
   const units = shapes.map((sh) => {
     const { u, cx, cy, w, h, rect } = sh;
     const name = splitName(u.name)[0];
     const specs = unitLabelSpecs(u, L, tags);
-    const valW = Math.max(0, ...specs.map((sp) => textW(`${sp.label} ${sp.digits === 0 ? '00,000' : sp.digits === 1 ? '00.0' : '0.00'} ${sp.unit}`, 15)));
+    const valW = Math.max(0, ...specs.map((sp) => textW(`${sp.label} ${sp.digits === 0 ? '00,000' : sp.digits === 1 ? '00.0' : '0.00'} ${sp.unit}`, 14)));
     // 同類單元的名稱位置一致：有一個放不進框內，就全部放外面
     const nameIn = shapes.filter((x) => x.u.type === u.type && x.u.shape === u.shape).every(fits);
     const valsIn = nameIn && room(sh) > valW && h > 40 + specs.length * 18;
     let at: Placed | null = null;
     if (!nameIn || (!valsIn && specs.length)) {
       const lines = (nameIn ? 0 : 1) + (valsIn ? 0 : specs.length);
-      const p = placeText(rect, Math.max(nameIn ? 0 : textW(name, 15), valsIn ? 0 : valW), lines * 18 + 4, pipeRects, shapes.map((x) => x.rect), texts);
+      const p = placeText(rect, Math.max(nameIn ? 0 : textW(name, 14), valsIn ? 0 : valW), lines * 18 + 4, pipeRects, shapes.map((x) => x.rect), texts);
       texts.push(p.rect);
       at = p.at;
     }

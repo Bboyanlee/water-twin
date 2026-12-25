@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fmtDateTime } from '../../charts/Chart';
 import Icon from '../../components/Icon';
 import { Segmented } from '../../components/Panel';
 import { downloadTemplate } from '../../engine/upload';
+import { loadFullFont } from '../../lib/fonts';
 import { fmtNum } from '../../lib/vars';
 import type { Upload } from './useUpload';
 
@@ -18,6 +19,7 @@ const SAMPLE = [
 export default function UploadStart({ up, onRun }: { up: Upload; onRun: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  useEffect(loadFullFont, []);
   const template = () => void downloadTemplate().catch((e) => up.setError(`範本下載失敗：${(e as Error).message}`));
   const d = up.data;
 

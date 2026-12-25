@@ -3,6 +3,7 @@ import type { EChartsOption } from 'echarts';
 import type { LayoutUnit, Plant, Tag } from '../api/types';
 import Chart, { fmtDateTime } from '../charts/Chart';
 import { Empty, Loading, Panel } from '../components/Panel';
+import { loadFullFont } from '../lib/fonts';
 import { fmtNum } from '../lib/vars';
 import { addLabSample, listLabSamples, type LabSample } from '../lib/supabase';
 
@@ -20,6 +21,7 @@ function LabPage({ plant, units, tags }: Props) {
   const [form, setForm] = useState(blank);
   const [sel, setSel] = useState<string | null>(null);
 
+  useEffect(loadFullFont, []);
   const reload = useCallback(async () => {
     setLoadErr(null);
     try { setRows(await listLabSamples(plant.id)); } catch (e) { setLoadErr(e as Error); }

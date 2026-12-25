@@ -12,3 +12,5 @@ python-multipart
 # dev
 pytest
 httpx
+fonttools
+brotli
