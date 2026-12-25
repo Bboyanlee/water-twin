@@ -1,0 +1,47 @@
+/* 顏色需與 src/theme.ts 一致。平常用灰階，紅與琥珀只留給超標與接近標準。 */
+:root {
+  --bg: #eceff0;
+  --surface: #ffffff;
+  --sunken: #f4f6f7;
+  --line: #d8dde0;
+  --line-strong: #b3bcc2;
+  --rail: #25343d;
+  --rail-text: #b7c4cb;
+
+  --text: #1b252b;
+  --text-2: #52606a;
+  --text-3: #6c7a84;
+
+  --accent: #0b659e;
+  --accent-soft: #e3eef5;
+  --good: #1d7a52;
+  --warn: #a86400;
+  --warn-soft: #fbf1de;
+  --bad: #bf2f2a;
+  --bad-soft: #fbeceb;
+  --base: #7b8891;
+  --alt: #0b659e;
+
+  --radius: 4px;
+  --gap: 12px;
+  --pad: 14px;
+  --bar-h: 48px;
+  --font: 'IBM Plex Sans', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #b3bcc2 transparent; }
+html, body, #root { height: 100%; }
+body { margin: 0; font: 400 14px/1.5 var(--font); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, dl, dd, figure, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+button, select, input { font: inherit; color: inherit; }
+small { font-size: 12px; font-weight: 400; color: var(--text-3); }
+.num { font-variant-numeric: tabular-nums; }
+.r { text-align: right; }
+.icon { flex: none; display: block; }
+.spacer { flex: 1; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+::selection { background: #cfe2ee; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

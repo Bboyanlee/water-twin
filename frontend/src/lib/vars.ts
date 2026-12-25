@@ -24,8 +24,12 @@ export function pick(d: VarDict, ...keys: string[]): number | null {
   return null;
 }
 
-export const unitDO = (d: VarDict, id: string) => pick(d, `${id}.SO`, `${id}.DO`);
-export const unitNH4 = (d: VarDict, id: string) => pick(d, `${id}.SNH`, `${id}.NH4`);
+/** 依水面顏色模式取得單元的值。溶氧只看好氧槽：缺氧槽的溶氧本來就該接近 0，塗成警示色會誤導。 */
+export function unitColorValue(d: VarDict, unit: LayoutUnit, mode: 'do' | 'nh4'): number | null {
+  if (mode === 'nh4') return unitNH4(d, unit.id);
+  return unit.type === 'aerobic_tank' ? pick(d, `${unit.id}.SO`, `${unit.id}.DO`) : null;
+}
+const unitNH4 = (d: VarDict, id: string) => pick(d, `${id}.SNH`, `${id}.NH4`);
 export const unitKLa = (d: VarDict, id: string) => pick(d, `${id}.KLa`);
 export const unitBlanket = (d: VarDict, id: string) => pick(d, `${id}.blanket_m`, `${id}.BLANKET`);
 
@@ -82,31 +86,45 @@ export function violations(d: VarDict, limits: Limits): string[] {
   return checkLimits(d, limits).filter((c) => c.bad).map((c) => c.key);
 }
 
+export type LimitState = 'ok' | 'near' | 'bad' | 'none';
+export interface EffluentRow { key: string; label: string; unit: string; value: number | null; lo: number | null; hi: number | null; state: LimitState }
+
+/** 放流標準鍵（如 EFF.SNH）的顯示名稱；去掉「放流」前綴 */
+export function limitTag(key: string, tags: Tag[]) {
+  const tag = tags.find((x) => x.sim_var === key || x.tag_id === `${x.plant_id}.${key}`);
+  return { label: (tag?.name ?? key).replace(/^放流/, '').trim(), unit: tag?.eng_unit ?? '' };
+}
+
+/** 合併上下限（pH_lo / pH_hi）成一列，供「放流水質」表使用 */
+export function effluentRows(d: VarDict, limits: Limits, tags: Tag[]): EffluentRow[] {
+  const rows = new Map<string, EffluentRow>();
+  for (const c of checkLimits(d, limits)) {
+    const r = rows.get(c.varKey) ?? { key: c.varKey, ...limitTag(c.varKey, tags), value: c.value, lo: null, hi: null, state: c.value === null ? 'none' as const : 'ok' as const };
+    if (c.side === 'min') r.lo = c.limit; else r.hi = c.limit;
+    if (c.bad) r.state = 'bad'; else if (c.near && r.state === 'ok') r.state = 'near';
+    rows.set(c.varKey, r);
+  }
+  return [...rows.values()];
+}
+
 export interface LabelSpec { label: string; keys: string[]; unit: string; digits: number }
 
-/** 各單元浮動標籤要顯示的關鍵值 */
+/** 各單元要顯示的關鍵值（第一項為 3D 標籤用，流程圖可顯示全部） */
 export function unitLabelSpecs(unit: LayoutUnit, layout: Layout, tags: Tag[]): LabelSpec[] {
   const id = unit.id;
   switch (unit.type) {
     case 'aerobic_tank':
-      return [
-        { label: 'DO', keys: [`${id}.SO`, `${id}.DO`], unit: 'mg/L', digits: 2 },
-        { label: 'NH₄', keys: [`${id}.SNH`, `${id}.NH4`], unit: 'mg/L', digits: 2 },
-      ];
+      return [{ label: 'DO', keys: [`${id}.SO`, `${id}.DO`], unit: 'mg/L', digits: 2 }];
     case 'anoxic_tank':
-      return [
-        { label: 'NO₃', keys: [`${id}.SNO`, `${id}.NO3`], unit: 'mg/L', digits: 2 },
-        { label: 'NH₄', keys: [`${id}.SNH`, `${id}.NH4`], unit: 'mg/L', digits: 1 },
-      ];
+      return [{ label: 'NO₃', keys: [`${id}.SNO`, `${id}.NO3`], unit: 'mg/L', digits: 1 }];
     case 'clarifier':
-      return [{ label: '泥面', keys: [`${id}.blanket_m`, `${id}.BLANKET`, 'CL.blanket_m'], unit: 'm', digits: 2 }];
-    case 'influent':
-      if (id === 'INF' && layout.plant_id === 'muni')
-        return [
-          { label: 'Q', keys: ['INF.Q'], unit: 'm³/d', digits: 0 },
-          { label: 'NH₄', keys: ['INF.SNH'], unit: 'mg/L', digits: 1 },
-        ];
+      if (layout.plant_id === 'muni') return [{ label: '泥面', keys: [`${id}.blanket_m`, 'CL.blanket_m'], unit: 'm', digits: 2 }];
       break;
+    case 'influent':
+      return [
+        { label: 'Q', keys: ['INF.Q'], unit: 'm³/d', digits: 0 },
+        { label: 'NH₄', keys: ['INF.SNH'], unit: 'mg/L', digits: 1 },
+      ];
     case 'effluent':
       if (layout.plant_id === 'muni')
         return [
@@ -115,23 +133,27 @@ export function unitLabelSpecs(unit: LayoutUnit, layout: Layout, tags: Tag[]): L
         ];
       break;
     case 'blower':
-      return [{ label: '功率', keys: ['ENERGY.aeration_kW', `${id}.kW`], unit: 'kW', digits: 0 }];
+      return [{ label: '電力', keys: ['ENERGY.aeration_kW', `${id}.kW`], unit: 'kW', digits: 0 }];
+    case 'control_room':
+    case 'screen':
+      return [];
     case 'pump': {
       const out = layout.links.find((k) => k.from === id && k.flow_var);
-      if (out?.flow_var) return [{ label: 'Q', keys: [out.flow_var], unit: 'm³/d', digits: 0 }];
-      break;
+      return out?.flow_var ? [{ label: 'Q', keys: [out.flow_var], unit: 'm³/d', digits: 0 }] : [];
     }
   }
-  // 預設：取該單元前兩個 tag
   return tags
-    .filter((t) => t.unit_id === id)
+    .filter((x) => x.unit_id === id && !x.is_setpoint)
     .slice(0, 2)
-    .map((t) => ({ label: t.param, keys: [t.sim_var ?? '', `${id}.${t.param}`].filter(Boolean), unit: t.eng_unit, digits: 2 }));
+    .map((x) => ({ label: paramLabel(x.param), keys: [x.sim_var ?? '', `${id}.${x.param}`].filter(Boolean), unit: x.eng_unit === 'pH' ? '' : x.eng_unit.replace(' N/L', '/L'), digits: x.param === 'Q' ? 0 : 1 }));
 }
 
+const PARAM_ZH: Record<string, string> = { NH4: 'NH₄', NO3: 'NO₃', TURB: '濁度', LEVEL: '液位', KW: '電力', AIR: '風量', DP: '壓差' };
+const paramLabel = (k: string) => PARAM_ZH[k] ?? (k.endsWith('_DOSE') ? '加藥' : k);
+
 export function fmtNum(v: number | null | undefined, digits = 2): string {
-  if (v === null || v === undefined || !Number.isFinite(v)) return '—';
-  if (Math.abs(v) >= 10000) return v.toLocaleString('zh-TW', { maximumFractionDigits: 0 });
+  if (v === null || v === undefined || !Number.isFinite(v)) return '–';
+  if (Math.abs(v) >= 1000) return v.toLocaleString('zh-TW', { maximumFractionDigits: 0 });
   return v.toFixed(digits);
 }
 
@@ -166,11 +188,3 @@ export class FlowNormalizer {
     return m > 0 ? a / m : 0;
   }
 }
-
-export const KIND_COLOR: Record<string, string> = {
-  water: '#00E5FF',
-  recycle: '#B57BFF',
-  sludge: '#E08A3C',
-  air: '#F2F6FF',
-  chemical: '#FFD84D',
-};

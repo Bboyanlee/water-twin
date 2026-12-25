@@ -16,56 +16,41 @@ function ramp(stops: Stop[]) {
   };
 }
 
-/** 溶氧：低→暗紅/橘，2 mg/L→青綠 */
-export const DO_STOPS: Stop[] = [[0, '#6e1212'], [0.5, '#b8321a'], [1.0, '#ff9f1c'], [1.5, '#a6d64a'], [2.0, '#19d3b5']];
-/** 氨氮：低→青綠，高→紅 */
-export const NH4_STOPS: Stop[] = [[0, '#19d3b5'], [1, '#2bd99f'], [2.5, '#d6d84a'], [4, '#ff9f1c'], [7, '#ff4d4f']];
+/** 溶氧：不足偏紅褐，達 2 mg/L 為正常水色 */
+export const DO_STOPS: Stop[] = [[0, '#b24a3c'], [0.5, '#c9764b'], [1.0, '#d9ae62'], [1.5, '#93b9a4'], [2.0, '#4a98a8']];
+/** 氨氮：低為正常水色，高偏紅褐 */
+export const NH4_STOPS: Stop[] = [[0, '#4a98a8'], [1, '#7fb2a6'], [2.5, '#d9c274'], [4, '#cf8a4a'], [7, '#b24a3c']];
 
 export const doColor = ramp(DO_STOPS);
 export const nh4Color = ramp(NH4_STOPS);
-export const NEUTRAL_WATER = new THREE.Color('#1f6a86');
+/** 沒有對應量測值的水面 */
+export const NEUTRAL_WATER = new THREE.Color('#a9bfc9');
 
 export function stopsGradient(stops: Stop[]): string {
   const max = stops[stops.length - 1][0];
   return `linear-gradient(90deg, ${stops.map(([v, c]) => `${c} ${(v / max) * 100}%`).join(', ')})`;
 }
 
-let dotTex: THREE.Texture | null = null;
-export function bubbleTexture(): THREE.Texture {
-  if (dotTex) return dotTex;
+function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
   const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
-  gr.addColorStop(0, 'rgba(255,255,255,1)');
-  gr.addColorStop(0.35, 'rgba(210,250,255,0.85)');
-  gr.addColorStop(0.7, 'rgba(120,230,255,0.25)');
-  gr.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 64, 64);
-  dotTex = new THREE.CanvasTexture(c);
-  dotTex.colorSpace = THREE.SRGBColorSpace;
-  return dotTex;
+  c.width = w; c.height = h;
+  draw(c.getContext('2d')!);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
-let flowTex: THREE.Texture | null = null;
-/** 管線流動貼圖：沿 U 方向的箭頭光點 */
+let dot: THREE.Texture | null = null;
+export const bubbleTexture = () => (dot ??= canvasTexture(32, 32, (g) => {
+  g.beginPath(); g.arc(16, 16, 13, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+}));
+
+let dash: THREE.Texture | null = null;
+/** 管線流動貼圖：沿管長方向的白色短劃 */
 export function flowTexture(): THREE.Texture {
-  if (flowTex) return flowTex;
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 32;
-  const g = c.getContext('2d')!;
-  g.clearRect(0, 0, 128, 32);
-  const gr = g.createLinearGradient(0, 0, 128, 0);
-  gr.addColorStop(0, 'rgba(255,255,255,0)');
-  gr.addColorStop(0.55, 'rgba(255,255,255,0.15)');
-  gr.addColorStop(0.85, 'rgba(255,255,255,0.95)');
-  gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 128, 32);
-  flowTex = new THREE.CanvasTexture(c);
-  flowTex.wrapS = THREE.RepeatWrapping;
-  flowTex.wrapT = THREE.RepeatWrapping;
-  return flowTex;
+  if (!dash) {
+    dash = canvasTexture(64, 4, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 26, 4); });
+    dash.wrapS = dash.wrapT = THREE.RepeatWrapping;
+  }
+  return dash;
 }

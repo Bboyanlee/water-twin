@@ -1,88 +1,61 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import { api } from '../api/client';
 import type { LayoutUnit, MeasurementsResponse, Tag } from '../api/types';
+import Chart, { fmtTime } from '../charts/Chart';
 import { useAsync } from '../hooks/useAsync';
 import type { LiveState } from '../hooks/useLive';
 import { t } from '../i18n';
-import Chart, { fmtTime } from '../charts/Chart';
-import { Empty, Loading } from './Panel';
 import { fmtNum } from '../lib/vars';
+import Icon from './Icon';
+import { Empty, Loading } from './Panel';
 
-interface Props {
-  unit: LayoutUnit;
-  tags: Tag[];
-  live: LiveState;
-  onClose: () => void;
-}
+interface Props { unit: LayoutUnit; tags: Tag[]; live: LiveState; onClose: () => void }
 
-const TYPE_ZH: Record<string, string> = {
-  influent: '進流', screen: '攔污柵', equalization: '調勻池', anoxic_tank: '缺氧槽', aerobic_tank: '好氧槽', clarifier: '沉澱池',
-  effluent: '放流', blower: '鼓風機', pump: '泵', reactor: '反應槽', chem_tank: '加藥桶', filter: '過濾', ro: 'RO', sludge: '污泥處理', control_room: '中控室',
-};
-
+/** 單元詳情：目前值清單，點一列看該點位的 24 小時趨勢 */
 export default function UnitDrawer({ unit, tags, live, onClose }: Props) {
-  const ids = useMemo(() => tags.map((x) => x.tag_id), [tags]);
-  const m = useAsync<MeasurementsResponse>(() => (ids.length ? api.measurements(ids, { agg: "15m" }) : Promise.resolve({ series: {} })), [ids.join(",")]);
-  const option = useMemo<EChartsOption | null>(() => {
-    if (!m.data) return null;
+  const [sel, setSel] = useState<string | null>(null);
+  useEffect(() => setSel(tags.find((x) => !x.is_setpoint)?.tag_id ?? null), [unit.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [onClose]);
+  const tag = tags.find((x) => x.tag_id === sel);
+  const m = useAsync<MeasurementsResponse>(() => (sel ? api.measurements([sel], { agg: '15m' }) : Promise.resolve({ series: {} })), [sel]);
+  const s = sel ? m.data?.series[sel] : undefined;
+  const option = useMemo<EChartsOption>(() => {
+    const end = s?.t[s.t.length - 1] ?? 0;
     return {
       animation: false,
-      grid: { left: 44, right: 14, top: 34, bottom: 24 },
-      legend: { top: 0, type: 'scroll' },
-      tooltip: { trigger: 'axis', valueFormatter: (v) => fmtNum(v as number, 2) },
-      xAxis: { type: 'time', axisLabel: { formatter: (v: number) => fmtTime(v) } },
-      yAxis: { type: 'value', scale: true },
-      series: tags.map((tag) => {
-        const s = m.data!.series[tag.tag_id];
-        return { name: tag.name, type: 'line', showSymbol: false, data: s ? s.t.map((tt, i) => [tt, s.v[i]]) : [] };
-      }),
+      grid: { left: 44, right: 12, top: 10, bottom: 24 },
+      tooltip: { trigger: 'axis', valueFormatter: (v) => `${fmtNum(v as number, 2)} ${tag?.eng_unit ?? ''}` },
+      xAxis: { type: 'time', splitNumber: 4, axisLabel: { formatter: (v: number) => fmtTime(v), hideOverlap: true }, splitLine: { show: false } },
+      yAxis: { type: 'value', scale: true, splitNumber: 4 },
+      series: [{ name: tag?.name, type: 'line', showSymbol: false, data: (s?.t ?? []).map((tt, i) => [tt, s!.v[i]] as [number, number | null]).filter(([tt]) => tt > end - 86_400_000) }],
     };
-  }, [m.data, tags]);
+  }, [s, tag]);
+  const vol = unit.meta?.volume_m3;
 
-  if (!unit) return null;
-  const meta = unit.meta ?? {};
   return (
-    <aside className="drawer">
-      <div className="drawer-head">
-        <div>
-          <h3>{unit.name}</h3>
-          <div className="meta">{unit.id} · {TYPE_ZH[unit.type] ?? unit.type} · {unit.size.join(' × ')} m
-            {typeof meta.volume_m3 === 'number' && ` · ${meta.volume_m3} m³`}</div>
-        </div>
-        <button className="btn small" onClick={onClose}>{t.overview.close} ✕</button>
-      </div>
-      <div className="drawer-body">
-        <div className="panel" style={{ flex: 'none' }}>
-          <div className="panel-title">{t.overview.latest}</div>
-          <div className="panel-body" style={{ maxHeight: 260 }}>
-            {tags.length ? (
-              <table className="table">
-                <tbody>
-                  {tags.map((tag) => {
-                    const v = live.values[tag.tag_id];
-                    return (
-                      <tr key={tag.tag_id}>
-                        <td>{tag.name}{tag.is_setpoint && <span className="badge info" style={{ marginLeft: 6, padding: '0 6px' }}>設定值</span>}</td>
-                        <td className="num" style={{ color: 'var(--cyan)', fontSize: 15 }}>{fmtNum(v, 2)}</td>
-                        <td style={{ color: 'var(--text-3)' }}>{tag.eng_unit}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            ) : <Empty text="此單元無量測點位" />}
-          </div>
-        </div>
-        {tags.length > 0 && (
-          <div className="panel" style={{ flex: 'none', height: 300 }}>
-            <div className="panel-title">{t.overview.trend24h}</div>
-            <div className="panel-body nopad">
-              {m.loading ? <Loading /> : m.error ? <Empty error={m.error} /> : option && <Chart option={option} notMerge />}
-            </div>
-          </div>
-        )}
-      </div>
+    <aside className="drawer" aria-label={`${unit.name}詳情`}>
+      <header>
+        <div><h2>{unit.name}</h2><p>{t.unitType[unit.type] ?? unit.type}{typeof vol === 'number' && ` · ${fmtNum(vol, 0)} m³`} · 代號 {unit.id}</p></div>
+        <button className="btn icon-only" onClick={onClose} aria-label="關閉"><Icon name="close" /></button>
+      </header>
+      {tags.length === 0 ? <Empty text="這個單元沒有量測點位" /> : (
+        <>
+          <ul className="readouts">
+            {tags.map((x) => (
+              <li key={x.tag_id}><button type="button" aria-pressed={x.tag_id === sel} onClick={() => setSel(x.tag_id)}>
+                <span>{x.name}</span><b className="num">{fmtNum(live.values[x.tag_id], 2)}</b><small>{x.eng_unit === 'pH' ? '' : x.eng_unit}</small>
+              </button></li>
+            ))}
+          </ul>
+          <h3>{tag?.name}，最近 24 小時</h3>
+          <div className="drawer-chart">{m.loading ? <Loading /> : m.error ? <Empty error={m.error} /> : <Chart option={option} label={`${tag?.name} 24 小時趨勢`} />}</div>
+        </>
+      )}
     </aside>
   );
 }

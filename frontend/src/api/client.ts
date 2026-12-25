@@ -10,6 +10,7 @@ import { staticApi, staticLiveSocket } from './static';
 export const IS_STATIC = import.meta.env.VITE_STATIC === '1';
 export const IS_MOCK = !IS_STATIC && new URLSearchParams(window.location.search).get('mock') === '1';
 /** 不需後端的資料來源（mock 或 static） */
+export const LOCAL_DATA = IS_STATIC || IS_MOCK;
 const local = IS_STATIC ? staticApi : IS_MOCK ? mockApi : null;
 
 // ---------------- 連線狀態 store ----------------

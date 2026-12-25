@@ -8,14 +8,10 @@ export function OfflineBanner() {
     window.location.href = u.toString();
   };
   return (
-    <div className="offline-banner" role="alert">
-      <span className="icon">⚠</span>
-      <div>
-        <b>{t.status.offline}</b>
-        <p>{t.status.offlineHint}</p>
-      </div>
-      <button className="btn small" onClick={() => void refreshHealth()}>{t.status.retry}</button>
-      <button className="btn small" onClick={toMock}>{t.status.useMock}</button>
+    <div className="notice bad" role="alert">
+      <p><b>{t.status.offline}</b>{t.status.offlineHint}</p>
+      <button className="btn" onClick={() => void refreshHealth()}>{t.status.retry}</button>
+      <button className="btn" onClick={toMock}>{t.status.useMock}</button>
     </div>
   );
 }

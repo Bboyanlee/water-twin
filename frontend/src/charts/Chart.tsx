@@ -1,32 +1,29 @@
-import { forwardRef } from 'react';
-import ReactECharts from 'echarts-for-react';
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import type { EChartsOption } from 'echarts';
-import './theme';
+import { echarts } from './echarts';
 
-interface Props {
-  option: EChartsOption;
-  style?: React.CSSProperties;
-  notMerge?: boolean;
-}
+export type ChartInstance = ReturnType<typeof echarts.init>;
+interface Props { option: EChartsOption; label?: string }
 
-/** 套用深色 twin 主題的 ECharts 包裝 */
-const Chart = forwardRef<ReactECharts, Props>(function Chart({ option, style, notMerge = false }, ref) {
-  return (
-    <ReactECharts
-      ref={ref}
-      option={option}
-      theme="twin"
-      notMerge={notMerge}
-      lazyUpdate
-      style={{ width: '100%', height: '100%', ...style }}
-      opts={{ renderer: 'canvas' }}
-    />
-  );
+/** ECharts 的最小 React 包裝：容器尺寸改變時自動重繪 */
+const Chart = forwardRef<{ instance: () => ChartInstance | null }, Props>(function Chart({ option, label }, ref) {
+  const box = useRef<HTMLDivElement>(null);
+  const chart = useRef<ChartInstance | null>(null);
+  useImperativeHandle(ref, () => ({ instance: () => chart.current }), []);
+
+  useEffect(() => {
+    const c = echarts.init(box.current!, 'plant');
+    chart.current = c;
+    const ro = new ResizeObserver(() => c.resize());
+    ro.observe(box.current!);
+    return () => { ro.disconnect(); c.dispose(); chart.current = null; };
+  }, []);
+  useEffect(() => { chart.current?.setOption(option, { notMerge: true }); }, [option]);
+
+  return <div ref={box} className="chart" role="img" aria-label={label} />;
 });
-
 export default Chart;
 
-export const fmtTime = (ms: number) => {
-  const d = new Date(ms);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
+const p2 = (n: number) => String(n).padStart(2, '0');
+export const fmtTime = (ms: number) => { const d = new Date(ms); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+export const fmtDateTime = (ms: number) => { const d = new Date(ms); return `${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${fmtTime(ms)}`; };

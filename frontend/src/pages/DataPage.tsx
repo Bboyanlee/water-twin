@@ -2,121 +2,93 @@ import { useEffect, useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import { api } from '../api/client';
 import type { Agg, MeasurementsResponse, Plant, Tag } from '../api/types';
-import { useAsync, type AsyncState } from '../hooks/useAsync';
+import Chart, { fmtDateTime } from '../charts/Chart';
+import Icon from '../components/Icon';
+import { Empty, Loading, Panel, Segmented } from '../components/Panel';
+import { useAsync } from '../hooks/useAsync';
 import type { LiveState } from '../hooks/useLive';
 import { t } from '../i18n';
-import { Empty, Loading, Panel } from '../components/Panel';
-import Chart from '../charts/Chart';
 import { fmtNum } from '../lib/vars';
+import { C } from '../theme';
 
-interface Props {
-  plant: Plant;
-  tags: AsyncState<Tag[]>;
-  live: LiveState;
-}
+interface Props { plant: Plant; tags: Tag[]; live: LiveState }
 
-const AGGS: Agg[] = ['raw', '15m', '1h'];
-const fmtDT = (ms: number) => {
-  const d = new Date(ms);
-  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
+const RANGES: { value: Agg; label: string; title: string }[] = [
+  { value: 'raw', label: '1 分鐘', title: '最近 24 小時的原始值' },
+  { value: '15m', label: '15 分鐘', title: '3 天，15 分鐘平均' },
+  { value: '1h', label: '1 小時', title: '3 天，每小時平均' },
+];
 
 export default function DataPage({ plant, tags, live }: Props) {
-  const [cat, setCat] = useState<string>('all');
-  const [sel, setSel] = useState<string | null>(null);
+  const [cat, setCat] = useState('all');
+  const [sel, setSel] = useState<string>(tags[0]?.tag_id ?? '');
   const [agg, setAgg] = useState<Agg>('15m');
   const [q, setQ] = useState('');
-  const all = tags.data ?? [];
-  const cats = useMemo(() => Array.from(new Set(all.map((x) => x.category))), [all]);
-  const list = useMemo(() => all.filter((x) => (cat === 'all' || x.category === cat) && (!q || `${x.tag_id}${x.name}`.toLowerCase().includes(q.toLowerCase()))), [all, cat, q]);
-  useEffect(() => { setSel(null); }, [plant.id]);
-  useEffect(() => { if (!sel && list.length) setSel(list[0].tag_id); }, [list, sel]);
-  const tag = all.find((x) => x.tag_id === sel);
+  useEffect(() => { setSel(tags[0]?.tag_id ?? ''); setCat('all'); setQ(''); }, [plant.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const cats = useMemo(() => [...new Set(tags.map((x) => x.category))], [tags]);
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return tags.filter((x) => (cat === 'all' || x.category === cat) && (!s || `${x.tag_id} ${x.name}`.toLowerCase().includes(s)));
+  }, [tags, cat, q]);
+  const tag = tags.find((x) => x.tag_id === sel);
   const m = useAsync<MeasurementsResponse>(() => (sel ? api.measurements([sel], { agg }) : Promise.resolve({ series: {} })), [sel, agg]);
-  const s = sel ? m.data?.series[sel] : undefined;
+  const s = m.data?.series[sel];
   const stats = useMemo(() => {
     const v = (s?.v ?? []).filter((x): x is number => typeof x === 'number');
-    if (!v.length) return null;
-    return { min: Math.min(...v), max: Math.max(...v), avg: v.reduce((a, b) => a + b, 0) / v.length, n: v.length };
+    return v.length ? { min: Math.min(...v), max: Math.max(...v), avg: v.reduce((a, b) => a + b, 0) / v.length, n: v.length } : null;
   }, [s]);
   const option = useMemo<EChartsOption>(() => ({
     animation: false,
-    grid: { left: 54, right: 24, top: 30, bottom: 60 },
+    grid: { left: 60, right: 20, top: 14, bottom: 58 },
     tooltip: { trigger: 'axis', valueFormatter: (v) => `${fmtNum(v as number, 3)} ${tag?.eng_unit ?? ''}` },
-    xAxis: { type: 'time', axisLabel: { formatter: (v: number) => fmtDT(v) } },
-    yAxis: { type: 'value', scale: true, name: tag?.eng_unit },
-    dataZoom: [{ type: 'inside' }, { type: 'slider', height: 18, bottom: 14, borderColor: 'rgba(0,229,255,0.25)', textStyle: { color: '#7fa6c8' }, fillerColor: 'rgba(0,229,255,0.15)' }],
-    series: [{
-      name: tag?.name, type: 'line', showSymbol: false, sampling: 'lttb',
-      data: s ? s.t.map((tt, i) => [tt, s.v[i]]) : [],
-      areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: 'rgba(0,229,255,0.35)' }, { offset: 1, color: 'rgba(0,229,255,0)' }] } },
-      markLine: tag && (tag.lo !== null || tag.hi !== null) ? { symbol: 'none', silent: true, lineStyle: { color: 'rgba(255,159,28,0.5)', type: 'dashed' }, label: { color: '#FF9F1C', formatter: '{b}' }, data: [...(tag.hi !== null ? [{ yAxis: tag.hi, name: '上限' }] : [])] } : undefined,
-    }],
+    xAxis: { type: 'time', axisLabel: { formatter: (v: number) => fmtDateTime(v), hideOverlap: true }, splitLine: { show: false } },
+    yAxis: { type: 'value', scale: true },
+    dataZoom: [{ type: 'inside' }, { type: 'slider', height: 20, bottom: 8, borderColor: C.line, fillerColor: 'rgba(11,101,158,0.10)', handleStyle: { color: C.surface, borderColor: C.text3 }, moveHandleSize: 0, dataBackground: { lineStyle: { color: C.text3 }, areaStyle: { color: C.bg } }, selectedDataBackground: { lineStyle: { color: C.accent }, areaStyle: { color: '#dce8ef' } }, textStyle: { color: C.text3 } }],
+    series: [{ name: tag?.name, type: 'line', showSymbol: false, sampling: 'lttb', data: (s?.t ?? []).map((tt, i) => [tt, s!.v[i]]) }],
   }), [s, tag]);
+  const digits = stats && stats.max >= 1000 ? 0 : 2;
 
   return (
     <div className="data-page">
-      <Panel
-        title={`${t.data.catalog}（${list.length}/${all.length}）`}
-        extra={<input className="input" placeholder="搜尋點位…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 150 }} />}
-      >
-        <div className="filter-bar" style={{ marginBottom: 8 }}>
-          <span style={{ color: 'var(--text-2)', fontSize: 12, alignSelf: 'center' }}>{t.data.category}</span>
-          <button className={`btn small ${cat === 'all' ? 'on' : ''}`} onClick={() => setCat('all')}>{t.data.all}</button>
-          {cats.map((c) => <button key={c} className={`btn small ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{t.category[c] ?? c}</button>)}
+      <Panel title="點位" flush extra={`${list.length} / ${tags.length} 個`}>
+        <div className="filters">
+          <label className="search"><Icon name="search" size={16} /><input type="search" placeholder="搜尋名稱或代碼" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          <Segmented label="分類" value={cat} onChange={setCat} options={[{ value: 'all', label: '全部' }, ...cats.map((c) => ({ value: c, label: t.category[c] ?? c }))]} />
         </div>
-        {tags.loading ? <Loading /> : tags.error ? <Empty error={tags.error} /> : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>{t.data.columns.tag}</th><th>{t.data.columns.name}</th><th>{t.data.category}</th><th>{t.data.columns.unit}</th>
-                <th style={{ textAlign: 'right' }}>{t.overview.latest}</th><th>{t.data.columns.eng}</th><th>{t.data.columns.sim}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((x) => (
-                <tr key={x.tag_id} className={`clickable ${sel === x.tag_id ? 'selected' : ''}`} onClick={() => setSel(x.tag_id)}>
-                  <td className="num" style={{ color: 'var(--text-2)', fontSize: 12 }}>{x.tag_id}</td>
-                  <td>{x.name}{x.is_setpoint && <span className="badge info" style={{ marginLeft: 6, padding: '0 6px' }}>SP</span>}</td>
-                  <td><span className="badge info" style={{ padding: '0 8px' }}>{t.category[x.category] ?? x.category}</span></td>
-                  <td>{x.unit_id}</td>
-                  <td className="num" style={{ color: 'var(--cyan)' }}>{fmtNum(live.values[x.tag_id], 2)}</td>
-                  <td style={{ color: 'var(--text-3)' }}>{x.eng_unit}</td>
-                  <td className="num" style={{ color: 'var(--text-3)', fontSize: 12 }}>{x.sim_var ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Panel>
-      <div className="side">
-        <Panel
-          title={tag ? `${t.data.trend}：${tag.name}` : t.data.trend}
-          style={{ flex: 1 }}
-          bodyClass="nopad"
-          extra={<>{t.data.agg}{AGGS.map((a) => <button key={a} className={`btn small ${agg === a ? 'on' : ''}`} onClick={() => setAgg(a)}>{t.agg[a]}</button>)}</>}
-        >
-          {!sel ? <Empty text={t.data.selectTag} /> : m.loading ? <Loading /> : m.error ? <Empty error={m.error} /> : s && s.t.length ? <Chart option={option} notMerge /> : <Empty />}
-        </Panel>
-        {tag && (
-          <Panel title="點位資訊" style={{ flex: 'none' }}>
-            <div className="metric-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-              <div className="metric"><div className="label">最新</div><div className="value">{fmtNum(live.values[tag.tag_id], 2)}<small>{tag.eng_unit}</small></div></div>
-              <div className="metric"><div className="label">平均</div><div className="value">{fmtNum(stats?.avg, 2)}</div></div>
-              <div className="metric"><div className="label">最小</div><div className="value">{fmtNum(stats?.min, 2)}</div></div>
-              <div className="metric"><div className="label">最大</div><div className="value">{fmtNum(stats?.max, 2)}</div></div>
-            </div>
-            <table className="table" style={{ marginTop: 8 }}>
+        {list.length === 0 ? <Empty text="沒有符合的點位" /> : (
+          <div className="table-scroll">
+            <table className="table">
+              <thead><tr><th scope="col">名稱</th><th scope="col">代碼</th><th scope="col">分類</th><th scope="col" className="r">目前值</th><th scope="col">單位</th></tr></thead>
               <tbody>
-                <tr><td style={{ color: 'var(--text-2)' }}>{t.data.columns.tag}</td><td className="num">{tag.tag_id}</td><td style={{ color: 'var(--text-2)' }}>{t.data.columns.param}</td><td>{tag.param}</td></tr>
-                <tr><td style={{ color: 'var(--text-2)' }}>{t.data.columns.range}</td><td className="num">{tag.lo ?? '—'} ~ {tag.hi ?? '—'} {tag.eng_unit}</td><td style={{ color: 'var(--text-2)' }}>{t.data.columns.period}</td><td className="num">{tag.period_s}</td></tr>
-                <tr><td style={{ color: 'var(--text-2)' }}>{t.data.columns.sim}</td><td className="num">{tag.sim_var ?? '—'}</td><td style={{ color: 'var(--text-2)' }}>資料筆數</td><td className="num">{stats?.n ?? 0}</td></tr>
+                {list.map((x) => (
+                  <tr key={x.tag_id} aria-selected={sel === x.tag_id} onClick={() => setSel(x.tag_id)}>
+                    <td><button type="button" className="row-link">{x.name}</button></td>
+                    <td className="dim code">{x.tag_id.slice(plant.id.length + 1)}</td>
+                    <td className="dim">{x.is_setpoint ? '設定值' : t.category[x.category] ?? x.category}</td>
+                    <td className="num r">{fmtNum(live.values[x.tag_id], 2)}</td>
+                    <td className="dim">{x.eng_unit}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
-          </Panel>
+          </div>
         )}
-      </div>
+      </Panel>
+      <Panel title={tag?.name ?? '趨勢'} className="tag-detail" flush extra={<Segmented label="資料粒度" value={agg} onChange={setAgg} options={RANGES} />}>
+        {!tag ? <Empty text="從左側選一個點位" /> : (
+          <>
+            <dl className="stat-row">
+              <div><dt>目前</dt><dd className="num">{fmtNum(live.values[tag.tag_id], digits)}<small>{tag.eng_unit}</small></dd></div>
+              <div><dt>平均</dt><dd className="num">{fmtNum(stats?.avg, digits)}</dd></div>
+              <div><dt>最小</dt><dd className="num">{fmtNum(stats?.min, digits)}</dd></div>
+              <div><dt>最大</dt><dd className="num">{fmtNum(stats?.max, digits)}</dd></div>
+              <div><dt>儀表範圍</dt><dd className="num">{tag.lo ?? '–'} 至 {tag.hi?.toLocaleString('zh-TW') ?? '–'}</dd></div>
+            </dl>
+            <div className="tag-chart">{m.loading ? <Loading /> : m.error ? <Empty error={m.error} /> : s?.t.length ? <Chart option={option} label={`${tag.name}趨勢`} /> : <Empty />}</div>
+          </>
+        )}
+      </Panel>
     </div>
   );
 }

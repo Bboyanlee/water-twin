@@ -13,7 +13,7 @@ backend/   FastAPI + SQLAlchemy + 模擬器（Python 3.10）
   app/db/         資料表、TimescaleDB 設定（雲端用）、種子資料
   scripts/        驗證與訓練腳本
   tests/          pytest
-frontend/  Vite + React + Three.js（react-three-fiber）+ ECharts 深色大屏
+frontend/  Vite + React + Three.js（react-three-fiber）+ ECharts（設計原則見 docs/frontend-notes.md）
 docs/      API 契約與說明
 ```
 
